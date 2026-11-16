@@ -137,6 +137,8 @@ Editor, `script/dashboard/folders.js` e `script/dashboard/index.js` modificano l
 https://anatomiadi.eu/play.html?zona=TC&difficolta=2[&tipo=CW]
 ```
 
+Un indirizzo che finisce con `/play.html` ma ha qualcosa davanti (per esempio `anatomiadi.eu/home.html/play.html?…`, link costruito partendo da un'altra pagina del sito) viene rimandato a `anatomiadi.eu/play.html` con gli stessi parametri (`firebase.json` → `hosting.redirects`, 302). Lo stesso vale per `anatomiadi.eu/pagine/play.html`.
+
 I valori ammessi sono pubblicati in [catalogo.json](catalogo.json) (`https://anatomiadi.eu/catalogo.json`, leggibile anche da altri domini), che è anche la fonte usata da `play.html` per validarli:
 
 | Parametro | Valori | Note |
