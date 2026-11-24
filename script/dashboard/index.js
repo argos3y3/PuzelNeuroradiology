@@ -2,13 +2,20 @@ import { db } from '../comune/firebase-init.js';
 import {
     collection, doc, getDocs, getDoc, setDoc, deleteDoc, writeBatch, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js';
+import { currentSpace, folderTree, separateFolders } from '../comune/spazi.js';
 
 // Copies of activities shown to the 'agente' role: never an activity's home folder
 const AGENTE_FOLDER_ID = 'agente_selezione';
 
+// Account with its own archive (licei) or the main one (admin)
+const SPACE     = currentSpace();
+const ROOT_ID   = SPACE ? SPACE.root : 'root';
+const ROOT_NAME = SPACE ? SPACE.name : 'Home';
+const STATE_KEY = SPACE ? 'puzzelDashboardState_' + SPACE.role : 'puzzelDashboardState';
+
 // --- STATO ---
-let fileSystem = { root: [] };
-let currentViewingFolderId = localStorage.getItem('puzzelDashboardState') || 'root';
+let fileSystem = { [ROOT_ID]: [] };
+let currentViewingFolderId = localStorage.getItem(STATE_KEY) || ROOT_ID;
 
 // --- ELEMENTI DOM ---
 const tbody                = document.getElementById('activitiesTableBody');
@@ -56,7 +63,11 @@ async function loadFileSystem() {
     const snap = await getDocs(collection(db, 'filesystem'));
     const fs = {};
     snap.forEach(d => { fs[d.id] = d.data().items || []; });
-    if (!fs.root) fs.root = [];
+    if (!fs[ROOT_ID]) fs[ROOT_ID] = [];
+    // only this account's archive: a space sees its own tree, admin everything but the spaces
+    const keep = SPACE ? folderTree(fs, ROOT_ID) : null;
+    const skip = SPACE ? null : separateFolders(fs);
+    Object.keys(fs).forEach(id => { if (SPACE ? !keep.has(id) : skip.has(id)) delete fs[id]; });
     return fs;
 }
 
@@ -141,8 +152,8 @@ function closeSelectFolderModal() {
 }
 
 function showAllActivities() {
-    currentViewingFolderId = 'root';
-    localStorage.setItem('puzzelDashboardState', 'root');
+    currentViewingFolderId = ROOT_ID;
+    localStorage.setItem(STATE_KEY, ROOT_ID);
     closeSelectFolderModal();
     renderTable();
 }
@@ -171,7 +182,7 @@ function renderFolderListForSelection() {
         li.innerHTML = `<div style="width: 16px; height: 16px; background-color: ${color}; border-radius: 4px;"></div> ${folder.name}`;
         li.addEventListener('click', () => {
             currentViewingFolderId = folder.id;
-            localStorage.setItem('puzzelDashboardState', folder.id);
+            localStorage.setItem(STATE_KEY, folder.id);
             renderTable();
             closeSelectFolderModal();
         });
@@ -181,7 +192,7 @@ function renderFolderListForSelection() {
 
 // --- TABELLA PRINCIPALE ---
 function getFolderName(searchFolderId) {
-    if (searchFolderId === 'root') return "Home";
+    if (searchFolderId === ROOT_ID) return ROOT_NAME;
     for (const parentId in fileSystem) {
         const folderObj = (fileSystem[parentId] || []).find(f => f.type === 'folder' && f.id === searchFolderId);
         if (folderObj) return folderObj.name;
@@ -201,7 +212,7 @@ function collectActivitiesRecursive(folderId, out) {
 
 function getActivitiesToRender() {
     let activities = [];
-    if (currentViewingFolderId === 'root') {
+    if (currentViewingFolderId === ROOT_ID) {
         for (const folderId in fileSystem) {
             if (folderId === AGENTE_FOLDER_ID) continue;
             (fileSystem[folderId] || []).filter(item => item.type === 'activity').forEach(act => {
@@ -216,7 +227,7 @@ function getActivitiesToRender() {
 }
 
 function getViewingContextName() {
-    if (currentViewingFolderId === 'root') return "Tutte le attività";
+    if (currentViewingFolderId === ROOT_ID) return "Tutte le attività";
     for (const folderId in fileSystem) {
         const folder = (fileSystem[folderId] || []).find(item => item.type === 'folder' && item.id === currentViewingFolderId);
         if (folder) return folder.name;
@@ -375,9 +386,10 @@ if (btnDeleteActivity) {
         if (!targetFolderId || !targetActivityId) return;
         const actId = targetActivityId;
         try {
-            await mutateFolders([targetFolderId, AGENTE_FOLDER_ID], data => {
-                data[targetFolderId]   = data[targetFolderId].filter(item => item.id !== actId);
-                data[AGENTE_FOLDER_ID] = data[AGENTE_FOLDER_ID].filter(item => item.id !== actId);
+            // the agente selection belongs to the main archive only
+            await mutateFolders(SPACE ? [targetFolderId] : [targetFolderId, AGENTE_FOLDER_ID], data => {
+                data[targetFolderId] = data[targetFolderId].filter(item => item.id !== actId);
+                if (data[AGENTE_FOLDER_ID]) data[AGENTE_FOLDER_ID] = data[AGENTE_FOLDER_ID].filter(item => item.id !== actId);
             });
             await deleteDoc(doc(db, 'activities', actId)).catch(() => {});
         } catch (err) {
@@ -438,9 +450,24 @@ if (btnImportData) {
     });
 }
 
+// --- ACCOUNT CON ARCHIVIO PROPRIO ---
+// no sequences, sessions, statistics or whole-database backup: those belong to the main archive
+function applySpaceRestrictions() {
+    if (!SPACE) return;
+    document.querySelectorAll('.nav-links li').forEach(li => {
+        if (li.querySelector('a[href="home.html"], a[href="stats.html"]')) li.style.display = 'none';
+    });
+    [btnExportData, btnImportData].forEach(b => { if (b) b.style.display = 'none'; });
+}
+
 // --- AVVIO ---
 async function init() {
+    applySpaceRestrictions();
     fileSystem = await loadFileSystem();
+    if (currentViewingFolderId !== ROOT_ID && !getAllFolders().some(f => f.id === currentViewingFolderId)) {
+        currentViewingFolderId = ROOT_ID;  // a folder of another archive, or deleted
+        localStorage.setItem(STATE_KEY, ROOT_ID);
+    }
     renderTable();
 }
 init();

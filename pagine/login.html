@@ -232,6 +232,7 @@ const USERS = {
     'admin':   { password: 'admin',   role: 'admin'  },
     'agente':  { password: 'agente',  role: 'agente' },
     'label':   { password: 'label',   role: 'label'  },
+    'licei':   { password: 'licei',   role: 'licei'  },
     'utente1': { password: 'utente1', role: 'user'   },
     'utente2': { password: 'utente2', role: 'user'   }
 };
@@ -334,6 +335,10 @@ function doLogin() {
     } else if (record.role === 'agente') {
         sessionStorage.setItem('puzAuth', JSON.stringify({ user, role: 'agente' }));
         window.location.href = 'folders.html';
+    } else if (record.role === 'licei') {
+        // own archive, separate from the main one (script/comune/spazi.js)
+        sessionStorage.setItem('puzAuth', JSON.stringify({ user, role: 'licei' }));
+        window.location.href = 'index.html';
     } else if (record.role === 'label') {
         sessionStorage.setItem('puzAuth', JSON.stringify({ user, role: 'label' }));
         window.location.href = 'etichettatura.html';
@@ -380,6 +385,7 @@ const existing = JSON.parse(sessionStorage.getItem('puzAuth') || 'null');
 if (existing?.role === 'admin')  window.location.href = 'home.html';
 if (existing?.role === 'agente') window.location.href = 'folders.html';
 if (existing?.role === 'label')  window.location.href = 'etichettatura.html';
+if (existing?.role === 'licei')  window.location.href = 'index.html';
 
 usernameEl.focus();
 </script>

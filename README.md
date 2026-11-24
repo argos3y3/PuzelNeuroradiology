@@ -6,7 +6,7 @@ Piattaforma web di mini-giochi didattici (anatomia/neuroradiologia), online su [
 
 - **Nessun build step**: `firebase.json` pubblica la root del repo (`"public": "."`) così com'è, escludendo tutto ciò che non serve al sito (vedi [Struttura delle cartelle](#struttura-delle-cartelle)).
 - **Firestore** come unico backend, progetto `olimpiadi-radiologia` (config in [script/comune/firebase-init.js](script/comune/firebase-init.js): `apiKey` pubblica lato client — normale per Firebase, la sicurezza reale è nelle regole Firestore, non nella segretezza della chiave).
-- **Nessun Firebase Auth**: login in [pagine/login.html](pagine/login.html) è un controllo hardcoded lato client (`admin/admin`, `agente/agente`, `label/label`, `utente1/utente1`, `utente2/utente2`), stato tenuto in `sessionStorage`. L'account `label` apre solo `etichettatura.html` (anche `admin` può aprirla). L'account `agente` vede solo la cartella `agente_selezione` (copia di 21 attività, una per tipo di gioco e livello) e può giocare/vedere la soluzione ma non modificare. Chi integra un'interfaccia diversa dovrà sostituire questo meccanismo con qualcosa di reale.
+- **Nessun Firebase Auth**: login in [pagine/login.html](pagine/login.html) è un controllo hardcoded lato client (`admin/admin`, `agente/agente`, `label/label`, `licei/licei`, `utente1/utente1`, `utente2/utente2`), stato tenuto in `sessionStorage`. L'account `licei` ha un **archivio proprio**, partito vuoto: crea, modifica, gioca e organizza in cartelle i suoi giochi (dashboard `index.html`, `folders.html`, `editor.html`), non vede quelli dell'archivio principale né sequenze, sessioni, statistiche e backup; l'admin a sua volta non vede i giochi dei licei, e `play.html` e l'editor delle sequenze non li usano mai (vedi `script/comune/spazi.js`). L'account `label` apre solo `etichettatura.html` (anche `admin` può aprirla). L'account `agente` vede solo la cartella `agente_selezione` (copia di 21 attività, una per tipo di gioco e livello) e può giocare/vedere la soluzione ma non modificare. Chi integra un'interfaccia diversa dovrà sostituire questo meccanismo con qualcosa di reale.
 - **Deploy**: `firebase deploy --only hosting` (richiede CLI autenticata sul progetto in [.firebaserc](.firebaserc)).
 - Le immagini delle attività sono salvate come base64 compresso **dentro i documenti Firestore** (niente Firebase Storage).
 
@@ -17,7 +17,7 @@ Piattaforma web di mini-giochi didattici (anatomia/neuroradiologia), online su [
 | `pagine/` | tutte le pagine HTML e i CSS (`style.css`, `folders.css`) | sì | sì |
 | `pagine/img/` | `logo-anatomiadi.png`, il logo (disco bianco su fondo trasparente, dal PDF del logo) usato in login, barra laterale e lobby | sì | sì |
 | `favicon.ico` | icona del sito (solo gli anelli del logo: la scritta a 16–32 px non si legge); i browser la prendono da soli dalla radice | sì | sì |
-| `script/comune/` | `firebase-init.js`, connessione a Firestore usata da tutte le pagine | sì | sì |
+| `script/comune/` | `firebase-init.js`, connessione a Firestore usata da tutte le pagine; `spazi.js`, archivi separati per account (oggi `licei`) | sì | sì |
 | `script/giochi/` | i motori dei giochi caricati da `game.html` e `image-viewer.js` (riquadro immagine con zoom dei giochi a griglia) | sì | sì |
 | `script/dashboard/` | `folders.js` (per `folders.html`) e `index.js` (per `index.html`) | sì | sì |
 | `script/statistiche/` | `stats.js` (per `stats.html`) | sì | sì |
@@ -69,6 +69,8 @@ login.html ──(admin)──> home.html ─┬─> folders.html ──> editor
                                                                                     │
                                                                     (avvia)  ──> game.html
 
+login.html ──(licei)──> index.html / folders.html / editor.html sul proprio archivio (cartella radice `licei`)
+
 login.html ──(label)──> etichettatura.html (nomi anatomici completi delle immagini, per il dataset dell'agente IA)
 
 login.html ──(utente non-admin)──> resta in attesa (ascolta lobby/current in realtime)
@@ -112,7 +114,7 @@ Contratto comune: `new/init(container, dati, { onWin, onLose, onStartTimer, onRe
 
 | Collection | Doc id | Contenuto |
 |---|---|---|
-| `filesystem` | id cartella (`root` = radice) | `{ items: [...] }`, ogni item è `folder` (id, name, color) o `activity` (metadati leggeri: id, name, activityType, templateKey, date, timerMinutes, timerSeconds, zones, difficulty). `agente_selezione` contiene solo copie di attività che vivono in altre cartelle. |
+| `filesystem` | id cartella (`root` = radice dell'archivio principale, `licei` = radice dell'archivio dei licei, mai collegata a `root`) | `{ items: [...] }`, ogni item è `folder` (id, name, color) o `activity` (metadati leggeri: id, name, activityType, templateKey, date, timerMinutes, timerSeconds, zones, difficulty). `agente_selezione` contiene solo copie di attività che vivono in altre cartelle. |
 | `activities` | `a_<timestamp>` | Documento completo per attività: campi specifici per tipo (`words`, `questions`, `images`, `labels`, `phrases`, `hiddenSolution`, `hiddenSolutionIsWord`, ecc.) + `folderId`, `zones` (array tra `CTV`, `SN`, `AP`, `MS`, `TC`), `difficulty` (1–3). Trova l'Intruso può avere `commonQuestion: { options, correctIndex }`, la domanda facoltativa «Cosa hanno in comune le immagini?» (`null` = nessuna domanda) |
 | `sequences` | `seq_<timestamp>` | Sequenza di attività per sessioni di gruppo: `{ id, name, createdAt, steps: [{ id, activityType, activities: [ids], randomize }] }` |
 | `lobby` | `current` (singleton) | Stato live della sessione in corso, letto in realtime (`onSnapshot`) da `login.html`/`session.html`: `{ seqId, seqName, steps, activityIds, selectedUsers, status: idle\|pre-game\|active\|complete, currentIdx, gameStartTime }` |

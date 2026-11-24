@@ -10,7 +10,7 @@
         // Blocca l'accesso se non autenticato come admin
         (function() {
             var auth = JSON.parse(sessionStorage.getItem('puzAuth') || 'null');
-            if (!auth || auth.role !== 'admin') window.location.replace('login.html');
+            if (!auth || (auth.role !== 'admin' && auth.role !== 'licei')) window.location.replace('login.html');
         })();
     </script>
 </head>

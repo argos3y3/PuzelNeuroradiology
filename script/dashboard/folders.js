@@ -2,16 +2,31 @@ import { db } from '../comune/firebase-init.js';
 import {
     collection, doc, getDocs, deleteDoc, runTransaction
 } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js';
+import { currentSpace } from '../comune/spazi.js';
 
 // --- STATO ---
 const auth = JSON.parse(sessionStorage.getItem('puzAuth') || 'null');
 const isAgente = auth?.role === 'agente';
 const AGENTE_FOLDER_ID = 'agente_selezione';
 
-let fileSystem  = { root: [] };
+// Account with its own archive (licei) or the main one (admin)
+const SPACE     = currentSpace();
+const ROOT_ID   = SPACE ? SPACE.root : 'root';
+const STATE_KEY = SPACE ? 'puzzelFoldersState_' + SPACE.role : 'puzzelFoldersState';
+
+function savedPath() {
+    // a path saved by another account on this browser starts elsewhere: ignore it
+    try {
+        const p = JSON.parse(localStorage.getItem(STATE_KEY));
+        if (Array.isArray(p) && p.length && p[0].id === ROOT_ID) return p;
+    } catch (e) { /* nothing saved */ }
+    return [{ id: ROOT_ID, name: SPACE ? SPACE.name : '🏠 Home' }];
+}
+
+let fileSystem  = { [ROOT_ID]: [] };
 let currentPath = isAgente
     ? [{ id: AGENTE_FOLDER_ID, name: '🎯 Selezione Agente' }]
-    : (JSON.parse(localStorage.getItem('puzzelFoldersState')) || [{ id: 'root', name: '🏠 Home' }]);
+    : savedPath();
 
 // --- ELEMENTI DOM ---
 const gridEl       = document.getElementById('foldersGrid');
@@ -28,7 +43,7 @@ async function loadFileSystem() {
     const snap = await getDocs(collection(db, 'filesystem'));
     const fs = {};
     snap.forEach(d => { fs[d.id] = d.data().items || []; });
-    if (!fs.root) fs.root = [];
+    if (!fs[ROOT_ID]) fs[ROOT_ID] = [];
     return fs;
 }
 
@@ -182,7 +197,7 @@ function renderBreadcrumbs() {
 function enterFolder(id, name) {
     if (isAgente) return;
     currentPath.push({ id, name });
-    localStorage.setItem('puzzelFoldersState', JSON.stringify(currentPath));
+    localStorage.setItem(STATE_KEY, JSON.stringify(currentPath));
     renderBreadcrumbs();
     renderGrid();
 }
@@ -190,7 +205,7 @@ function enterFolder(id, name) {
 function navigateToBreadcrumb(index) {
     if (isAgente) return;
     currentPath = currentPath.slice(0, index + 1);
-    localStorage.setItem('puzzelFoldersState', JSON.stringify(currentPath));
+    localStorage.setItem(STATE_KEY, JSON.stringify(currentPath));
     renderBreadcrumbs();
     renderGrid();
 }
@@ -265,9 +280,10 @@ function showActivityPopup(activity, anchorEl) {
         if (action === 'delete') {
             if (confirm(`Eliminare "${activity.name}"?`)) {
                 const cid = currentPath[currentPath.length - 1].id;
-                mutateFolders([cid, AGENTE_FOLDER_ID], data => {
+                // the agente selection belongs to the main archive only
+                mutateFolders(SPACE ? [cid] : [cid, AGENTE_FOLDER_ID], data => {
                     data[cid] = data[cid].filter(f => f.id !== activity.id);
-                    data[AGENTE_FOLDER_ID] = data[AGENTE_FOLDER_ID].filter(f => f.id !== activity.id);
+                    if (data[AGENTE_FOLDER_ID]) data[AGENTE_FOLDER_ID] = data[AGENTE_FOLDER_ID].filter(f => f.id !== activity.id);
                 });
             }
         }
@@ -353,9 +369,18 @@ function applyAgenteRestrictions() {
     });
 }
 
+// --- RESTRIZIONI ACCOUNT CON ARCHIVIO PROPRIO ---
+function applySpaceRestrictions() {
+    if (!SPACE) return;
+    document.querySelectorAll('.nav-links li').forEach(li => {
+        if (li.querySelector('a[href="home.html"], a[href="stats.html"]')) li.style.display = 'none';
+    });
+}
+
 // --- AVVIO ---
 async function init() {
     applyAgenteRestrictions();
+    applySpaceRestrictions();
     fileSystem = await loadFileSystem();
     renderBreadcrumbs();
     renderGrid();

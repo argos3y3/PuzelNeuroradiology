@@ -255,6 +255,7 @@
 
 <script type="module">
 import { db } from '/script/comune/firebase-init.js';
+import { separateFolders } from '/script/comune/spazi.js';
 import { collection, doc, getDocs, getDoc, setDoc } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js';
 // No top-level await: Samsung Tizen browsers (Chromium 85) reject it and the whole module fails to load
 (async () => {
@@ -263,7 +264,11 @@ import { collection, doc, getDocs, getDoc, setDoc } from 'https://www.gstatic.co
 const fsSnap = await getDocs(collection(db, 'filesystem'));
 const allActivities = [];
 const _seenActivityIds = new Set();
+const _allFolders = {};
+fsSnap.forEach(d => { _allFolders[d.id] = d.data().items || []; });
+const _otherArchives = separateFolders(_allFolders); // e.g. the licei account's games
 fsSnap.forEach(d => {
+    if (_otherArchives.has(d.id)) return;
     (d.data().items || []).forEach(item => {
         if (item.type !== 'activity' || _seenActivityIds.has(item.id)) return;
         _seenActivityIds.add(item.id);

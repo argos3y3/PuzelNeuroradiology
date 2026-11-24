@@ -11,7 +11,7 @@
     <script>
         (function() {
             var auth = JSON.parse(sessionStorage.getItem('puzAuth') || 'null');
-            if (!auth || (auth.role !== 'admin' && auth.role !== 'agente')) window.location.replace('login.html');
+            if (!auth || (auth.role !== 'admin' && auth.role !== 'agente' && auth.role !== 'licei')) window.location.replace('login.html');
         })();
     </script>
     <style>@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');</style>

@@ -8,7 +8,7 @@
     <script>
         (function() {
             var auth = JSON.parse(sessionStorage.getItem('puzAuth') || 'null');
-            if (!auth || auth.role !== 'admin') window.location.replace('login.html');
+            if (!auth || (auth.role !== 'admin' && auth.role !== 'licei')) window.location.replace('login.html');
         })();
     </script>
     <style>
@@ -151,6 +151,7 @@
 
     <script type="module">
         import { db } from '/script/comune/firebase-init.js';
+        import { currentSpace, folderTree } from '/script/comune/spazi.js';
         import { collection, doc, getDoc, getDocs, setDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.0/firebase-firestore.js';
         // No top-level await: Samsung Tizen browsers (Chromium 85) reject it and the whole module fails to load
         (async () => {
@@ -177,13 +178,17 @@
             });
             if (!_fs.root) _fs.root = [];
         }
+        // Account with its own archive (licei) or the main one (admin)
+        const SPACE   = currentSpace();
+        const ROOT_ID = SPACE ? SPACE.root : 'root';
+        if (!_fs[ROOT_ID]) _fs[ROOT_ID] = [];
 
         function _findFolderForActivity(actId) {
             for (const fid in _fs) {
                 if (fid === AGENTE_FOLDER_ID) continue;
                 if ((_fs[fid] || []).some(item => item.id === actId)) return fid;
             }
-            return 'root';
+            return ROOT_ID;
         }
 
         const editFolderId    = editId ? _findFolderForActivity(editId) : null;
@@ -192,7 +197,16 @@
             : null;
 
         const activityTypeKey = urlParams.get('type') || editData?.templateKey || '';
-        const folderId        = urlParams.get('folder') || editFolderId || 'root';
+        let folderId          = urlParams.get('folder') || editFolderId || ROOT_ID;
+        if (SPACE) {
+            const mine = folderTree(_fs, ROOT_ID);
+            if (editId && !mine.has(editFolderId)) {
+                alert("Questa attività non fa parte del tuo archivio.");
+                window.location.replace('index.html');
+                throw new Error('activity outside this archive');
+            }
+            if (!mine.has(folderId)) folderId = ROOT_ID;
+        }
 
         const isTrovaIntruso  = activityTypeKey === 'trova-intruso';
         const isRadiazione    = activityTypeKey === 'radiazione-a-catena';
