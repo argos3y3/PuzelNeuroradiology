@@ -15,6 +15,8 @@ Piattaforma web di mini-giochi didattici (anatomia/neuroradiologia), online su [
 | Percorso | Contenuto | Online | Su GitHub |
 |---|---|---|---|
 | `pagine/` | tutte le pagine HTML e i CSS (`style.css`, `folders.css`) | sì | sì |
+| `pagine/img/` | `logo-anatomiadi.png`, il logo (disco bianco su fondo trasparente, dal PDF del logo) usato in login, barra laterale e lobby | sì | sì |
+| `favicon.ico` | icona del sito (solo gli anelli del logo: la scritta a 16–32 px non si legge); i browser la prendono da soli dalla radice | sì | sì |
 | `script/comune/` | `firebase-init.js`, connessione a Firestore usata da tutte le pagine | sì | sì |
 | `script/giochi/` | i motori dei giochi caricati da `game.html` e `image-viewer.js` (riquadro immagine con zoom dei giochi a griglia) | sì | sì |
 | `script/dashboard/` | `folders.js` (per `folders.html`) e `index.js` (per `index.html`) | sì | sì |
