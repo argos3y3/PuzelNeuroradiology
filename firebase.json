@@ -19,7 +19,11 @@
       "script/puzzel/**",
       "script/integrazione/**",
       "script/agente/**",
-      "logo_registrato.jpg"
+      "logo_registrato.jpg",
+      "etichettatura_dati/**",
+      "**/*.zip",
+      "**/*.HEIC",
+      "**/*.heic"
     ],
     "headers": [
       {

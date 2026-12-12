@@ -26,7 +26,7 @@ Piattaforma web di mini-giochi didattici (anatomia/neuroradiologia), online su [
 | `script/agente/` | dataset e server locale per l'agente IA dello stand (contengono le soluzioni e la divisione dei dati) | no | no |
 | `documenti/` | documenti e appunti (pdf, txt, rtf) | no | no |
 | `outputs/` | file prodotti dagli script e copie dei dati (immagini scaricate, backup, elenco codici, `stato.json`) | no | solo `stato.json` |
-| `etichettatura_dati/` | immagini e parole dei giochi per `etichettatura.html`, generati da `script/agente/prepara_etichettatura.py --sito` | sì | no |
+| `etichettatura_dati/` | immagini e parole dei giochi per `etichettatura.html`, generati da `script/agente/prepara_etichettatura.py --sito`; dal 12/12/2026, a etichettatura finita, non più pubblicati (escluso in `firebase.json`) | no | no |
 | `catalogo.json` | valori ammessi da `play.html` (zone, difficoltà, tipi) | sì | sì |
 | `404.html` | pagina di errore di Firebase Hosting: deve restare nella root | sì | sì |
 
@@ -131,7 +131,7 @@ Editor, `script/dashboard/folders.js` e `script/dashboard/index.js` modificano l
 - `script/agente/` (solo in locale): `crea_dataset.py` costruisce il dataset per l'agente IA in `outputs/dataset_agente/` (metà consegnata in train/eval, metà riservata); `formato.py` è il formato dei giochi dell'API; `server_stand.py` è il server locale dello stand (modalità prova e stand); `API.md` ed `esempio_agente.py` vanno a GPI con il dataset. Per i nomi anatomici completi delle immagini: la pagina online `pagine/etichettatura.html` (utente `label`, Safari e Chrome, più persone insieme in tempo reale, segnalazione dei problemi) legge `etichettatura_dati/`, che `prepara_etichettatura.py --sito` genera prima del deploy; senza `--sito` lo stesso script crea `outputs/dataset_agente/etichettatura.zip`, versione offline di riserva. `importa_etichette.py --online` (o con i file salvati) unisce le etichette in `outputs/dataset_agente/etichette.json` e scrive l'elenco dei problemi in `problemi_etichette.txt`; `crea_dataset.py` usa le etichette come `images[].label` e i problemi come `images[].label_issue`.
 - `outputs/stato.json`: vecchio export locale di `filesystem`, non referenziato da nessuna pagina — solo backup manuale.
 - Non sono pubblicati sul sito (`firebase.json` → `hosting.ignore`): `documenti/`, `outputs/`, `script/puzzel/`, `script/integrazione/`, `script/agente/`, la cartella `.git` e ogni file o cartella che inizia con un punto.
-- Non sono su GitHub (`.gitignore`): `documenti/`, le immagini scaricate e gli altri file in `outputs/` (tranne `stato.json`), `script/integrazione/`, `script/agente/` e `outputs/dataset_agente/`, `etichettatura_dati/` (che invece va online), i backup `backup_*.json`.
+- Non sono su GitHub (`.gitignore`): `documenti/`, le immagini scaricate e gli altri file in `outputs/` (tranne `stato.json`), `script/integrazione/`, `script/agente/` e `outputs/dataset_agente/`, `etichettatura_dati/` (non più pubblicato, vedi sopra), i backup `backup_*.json`.
 
 ## Integrazione esterna via iframe
 
