@@ -291,14 +291,35 @@ class SeConosci {
             document.getElementById('scrHiddenCheck').addEventListener('click', tryHiddenWord);
         }
 
+        // Solution: rows back in the saved order, so the highlighted column reads the hidden word
+        // from top to bottom (not an anagram), and the word itself written under the grid.
         this.onRegisterSolution?.(() => {
             document.querySelectorAll('#cwGrid .cw-cell input').forEach(inp => {
                 inp.value    = inp.dataset.correct;
                 inp.readOnly = true;
                 inp.closest('.cw-cell').classList.add('cw-cell-correct');
             });
+            placements.forEach(p => {
+                for (let k = 0; k < p.text.length; k++) {
+                    const cell = keyToCell[`${p.row},${p.startX + k}`];
+                    if (!cell) continue;
+                    cell.style.gridRow = p.id;
+                    const num = cell.querySelector('.cw-number');
+                    if (num) num.textContent = p.id;
+                }
+                p.wordNum = p.id;
+            });
+            shownRow = null;
             document.getElementById('scrHiddenBar')?.remove();
-            status.remove();
+            if (hiddenSol) {
+                status.textContent = 'Parola nascosta: ';
+                const b = document.createElement('strong');
+                b.textContent = hiddenSol;
+                b.style.letterSpacing = '3px';
+                status.appendChild(b);
+            } else {
+                status.remove();
+            }
         });
 
         this.onStartTimer();
