@@ -83,6 +83,8 @@ class Crossword {
             if (y < minY) minY = y; if (y > maxY) maxY = y;
         });
         const cols = maxX - minX + 1, rows = maxY - minY + 1;
+        // statistics: word n is item "n" (its number in the grid), as in the agent's API
+        window.Traccia?.voci(this.words.map((_, i) => i + 1));
 
         // ── DOM ───────────────────────────────────────────────────────────
         // The grid takes the whole width; the word's picture is a floating window.
@@ -235,6 +237,7 @@ class Crossword {
 
         // ── Word highlight ────────────────────────────────────────────────
         const highlightWord = idx => {
+            if (idx != null) window.Traccia?.voce(idx);
             cwGrid.querySelectorAll('.cw-cell.highlighted').forEach(c => c.classList.remove('highlighted'));
             if (idx != null)
                 (wordCellKeys[idx] || []).forEach(k => keyToCell[k]?.classList.add('highlighted'));
@@ -347,10 +350,14 @@ class Crossword {
                 if (correctWords.has(wp.originalIndex)) return;
                 const inputs = wordCellKeys[wp.originalIndex].map(k => keyToInput[k]);
                 if (!inputs.every(inp => inp && inp.value !== '')) {
-                    if (dirOf(wp) === triggerDir && letterIdx === wp.text.length - 1) flashAndClear(wp, triggerDir);
+                    if (dirOf(wp) === triggerDir && letterIdx === wp.text.length - 1) {
+                        window.Traccia?.tentativo(wp.originalIndex, false, inputs.map(inp => (inp && inp.value) || '_').join(''));
+                        flashAndClear(wp, triggerDir);
+                    }
                     return;
                 }
                 const typed = inputs.map(inp => inp.value).join('');
+                window.Traccia?.tentativo(wp.originalIndex, typed === wp.text, typed);
                 if (typed === wp.text) markWordCorrect(wp);
                 else flashAndClear(wp, triggerDir);
             });

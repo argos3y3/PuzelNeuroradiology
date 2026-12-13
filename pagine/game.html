@@ -290,6 +290,7 @@
         <div class="osk-row" id="oskRow4"></div>
     </div>
 
+    <script src="/script/giochi/traccia.js"></script>
     <script src="/script/giochi/image-viewer.js"></script>
     <script src="/script/giochi/crossword.js"></script>
     <script src="/script/giochi/trova-intruso.js"></script>
@@ -366,7 +367,15 @@
             ? Math.max(0, _gameDurationSecs - Math.floor((Date.now() - _startTimeParam) / 1000))
             : _gameDurationSecs;
         let timerInterval;
+        let _timeUp = false;
         const timerDisplay = document.getElementById('timerDisplay');
+
+        // Moves of the game for the per-table statistics: only active in the copies served
+        // by the mini PC (see script/giochi/traccia.js), nothing is sent from the public site
+        if (!_solutionOnly) window.Traccia?.inizio({
+            gioco: activityData.id, codice: activityData.name, tipo_gioco: activityData.templateKey || 'crossword',
+            difficolta: activityData.difficulty ?? null, zone: activityData.zones || [], durata_s: _gameDurationSecs
+        });
 
         function updateTimer() {
             const m = Math.floor(timeRemaining / 60).toString().padStart(2, '0');
@@ -374,6 +383,7 @@
             timerDisplay.innerText = `${m}:${s}`;
 
             if (timeRemaining <= 0) {
+                _timeUp = true;
                 endGame(false, "Tempo scaduto!");
             }
             timeRemaining--;
@@ -394,6 +404,7 @@
         let solutionFn = null;
         let solutionShown = false;
         window.showSolution = function showSolution() {
+            window.Traccia?.soluzione();
             solutionShown = true;
             document.getElementById('resultOverlay').style.display = 'none';
             if (solutionFn) solutionFn();
@@ -496,6 +507,7 @@
         function endGame(isWin, message = "") {
             if (solutionShown) return;
             clearInterval(timerInterval);
+            window.Traccia?.fine(isWin ? 'vinta' : _timeUp ? 'tempo_scaduto' : 'persa', message);
             notifyParent({ type: 'end', activityId: activityData.id, result: isWin ? 'win' : 'lose', message });
             paintResult(isWin, message);
 
@@ -555,6 +567,7 @@
         function initHangman() {
             const container = document.getElementById('gameContainer');
             const words = activityData.words;
+            window.Traccia?.voci(words.map((_, i) => i + 1));
 
             let currentWordIndex = 0;
             let currentWord = '';
@@ -653,6 +666,7 @@
                 if (allRevealed && !solutionShown && !wordDone) {
                     wordDone = true;
                     guessedCount++;
+                    window.Traccia?.risolta(currentWordIndex + 1);
                     advanceTimer = setTimeout(() => wordResult(true), 600);
                 }
             }
@@ -679,6 +693,7 @@
             function onWordLost() {
                 wordDone = true;
                 wordLost = true;
+                window.Traccia?.persa(currentWordIndex + 1);
                 renderWord();
                 advanceTimer = setTimeout(() => wordResult(false), 600);
             }
@@ -696,6 +711,7 @@
                 if (wordDone || guessedLetters.includes(letter) || mistakes >= maxMistakes) return;
 
                 guessedLetters.push(letter);
+                window.Traccia?.lettera(currentWordIndex + 1, baseWord.includes(letter), letter);
                 if (btnEl) {
                     btnEl.classList.add('disabled');
                     btnEl.classList.add(baseWord.includes(letter) ? 'correct' : 'wrong');
@@ -725,6 +741,7 @@
             function loadWord() {
                 currentWord = words[currentWordIndex].word.toUpperCase().trim();
                 baseWord = baseLetter(currentWord);
+                window.Traccia?.voce(currentWordIndex + 1);
                 guessedLetters = [];
                 mistakes = 0;
                 wordDone = false;

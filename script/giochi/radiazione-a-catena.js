@@ -3,10 +3,12 @@ function initRadiazione(container, questions, callbacks) {
     let correctCount = 0;
     let answered = false;
     const labels = ['A', 'B', 'C', 'D', 'E', 'F'];
+    window.Traccia?.voci(questions.map((_, i) => i + 1));
 
     function render() {
         answered = false;
         callbacks.onStartTimer();
+        window.Traccia?.voce(currentIdx + 1);
         const q = questions[currentIdx];
         const pct = Math.round(((currentIdx + 1) / questions.length) * 100);
         const isLast = currentIdx === questions.length - 1;
@@ -75,6 +77,7 @@ function initRadiazione(container, questions, callbacks) {
         answered = true;
         const q = questions[currentIdx];
         const correct = q.correctIndex;
+        window.Traccia?.tentativo(currentIdx + 1, chosenIdx === correct, labels[chosenIdx]);
         const btns = [...document.querySelectorAll('.rac-answer-btn')];
         const icons = [...document.querySelectorAll('.rac-answer-icon')];
 

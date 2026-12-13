@@ -44,6 +44,8 @@ function initGuessWhat(container, data, callbacks) {
     function hideLine() { lineEl.setAttribute('display', 'none'); }
 
     const inputEls = [];
+    const solved = new Set();   // statistics: a label already green is not tried again
+    window.Traccia?.voci(labels.map((_, i) => i + 1));
 
     labels.forEach((label, idx) => {
         const row = document.createElement('div');
@@ -64,7 +66,7 @@ function initGuessWhat(container, data, callbacks) {
         answersDiv.appendChild(row);
         inputEls.push(input);
 
-        input.addEventListener('focus', () => showLine(label, numBadge));
+        input.addEventListener('focus', () => { showLine(label, numBadge); window.Traccia?.voce(idx + 1); });
         input.addEventListener('blur',  hideLine);
 
         input.addEventListener('keydown', (e) => {
@@ -89,6 +91,8 @@ function initGuessWhat(container, data, callbacks) {
 
         inputEls.forEach((input, i) => {
             const ok = input.value.trim().toLowerCase() === labels[i].name.trim().toLowerCase();
+            if (!solved.has(i) && input.value.trim()) window.Traccia?.tentativo(i + 1, ok, input.value.trim());
+            if (ok) solved.add(i);
             input.classList.toggle('gw-correct', ok);
             input.classList.toggle('gw-wrong',   !ok);
             if (!ok) { allCorrect = false; input.readOnly = false; }

@@ -23,6 +23,7 @@ class SeConosci {
                 if (found >= 0) hiddenPos = found;
             }
             return {
+                id:          i + 1,     // statistics: position in the saved game, not the shuffled row
                 text,
                 image:       w.image,
                 row:         i,
@@ -45,6 +46,8 @@ class SeConosci {
         }
         placements.forEach((p, i) => { p.row = rowOrder[i]; p.wordNum = rowOrder[i] + 1; });
         placements.sort((a, b) => a.row - b.row);
+
+        window.Traccia?.voci(placements.map(p => p.id).sort((a, b) => a - b).concat(hiddenSol ? ['hidden'] : []));
 
         const hiddenCol = Math.max(...placements.map(p => p.hiddenPos), 0);
         placements.forEach(p => { p.startX = hiddenCol - p.hiddenPos; });
@@ -153,6 +156,7 @@ class SeConosci {
         };
         const rowWrong = (rowIdx) => {
             const rowArr = rowInputs[rowIdx];
+            window.Traccia?.tentativo(placements[rowIdx].id, false, rowArr.map(inp => inp.value || '_').join(''));
             rowArr.forEach(inp => inp.closest('.cw-cell').classList.add('cw-cell-wrong'));
             setTimeout(() => {
                 rowArr.forEach(inp => {
@@ -165,6 +169,7 @@ class SeConosci {
         const checkRow = (rowIdx) => {
             const rowArr = rowInputs[rowIdx];
             if (rowArr.every(inp => inp.value === inp.dataset.correct)) {
+                window.Traccia?.tentativo(placements[rowIdx].id, true, rowArr.map(inp => inp.value).join(''));
                 solvedRows.add(rowIdx);
                 rowArr.forEach(inp => {
                     inp.readOnly = true;
@@ -249,6 +254,7 @@ class SeConosci {
         let shownRow = null;
         const selectRow = (p) => {
             if (!p) return;
+            window.Traccia?.voce(p.id);
             highlightRow(p);
             if (shownRow === p.row) return;
             shownRow = p.row;
@@ -263,6 +269,7 @@ class SeConosci {
             const tryHiddenWord = () => {
                 const typed = hiddenInput.value.toUpperCase().replace(/\s/g, '');
                 if (!typed) return;
+                window.Traccia?.tentativo('hidden', this.isHiddenWord(typed), typed);
                 if (this.isHiddenWord(typed)) {
                     hiddenInput.readOnly = true;
                     hiddenError.textContent = '';
@@ -273,6 +280,7 @@ class SeConosci {
                     setTimeout(() => hiddenInput.classList.remove('scr-hidden-wrong'), 600);
                 }
             };
+            hiddenInput.addEventListener('focus', () => window.Traccia?.voce('hidden'));
             hiddenInput.addEventListener('input', () => {
                 hiddenInput.value = hiddenInput.value.toUpperCase();
                 hiddenError.textContent = '';

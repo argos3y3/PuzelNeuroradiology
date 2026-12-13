@@ -21,6 +21,9 @@ function initTrovaIntruso(container, images, callbacks, commonQuestion) {
         [options[i], options[j]] = [options[j], options[i]];
     }
 
+    window.Traccia?.voci(question ? ['intruder', 'final'] : ['intruder']);
+    window.Traccia?.voce('intruder');
+
     container.innerHTML = `
         <div class="ti-layout">
             <div class="ti-instruction">Seleziona le strutture appartenenti alla stessa categoria!</div>
@@ -58,12 +61,13 @@ function initTrovaIntruso(container, images, callbacks, commonQuestion) {
     const openQuestion  = () => { questionPopup.style.display = 'flex'; };
     const closeQuestion = () => { questionPopup.style.display = 'none'; };
     // closing it goes back to the images; UNLOCK asks again
-    document.getElementById('tiQuestionClose').addEventListener('click', closeQuestion);
+    const backToImages = () => { closeQuestion(); window.Traccia?.voce('intruder'); };
+    document.getElementById('tiQuestionClose').addEventListener('click', backToImages);
 
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
         if (zoomPopup.style.display === 'flex') closeZoom();
-        else if (questionPopup.style.display === 'flex') closeQuestion();
+        else if (questionPopup.style.display === 'flex') backToImages();
     });
 
     const attempt = n => n === 1 ? 'al primo tentativo' : `al ${n}° tentativo`;
@@ -79,6 +83,7 @@ function initTrovaIntruso(container, images, callbacks, commonQuestion) {
         btn.lastChild.textContent = opt.text;
         btn.addEventListener('click', () => {
             questionTries++;
+            window.Traccia?.tentativo('final', opt.correct, opt.text);
             if (!opt.correct) {
                 // flash red for a moment, then the player picks again
                 btn.classList.remove('ti-option-wrong');
@@ -138,9 +143,14 @@ function initTrovaIntruso(container, images, callbacks, commonQuestion) {
                         [...selected].every(i => nonIntrusoIndices.has(i));
 
         imageTries++;
+        if (!imagesFoundAt) {
+            const withIntruder = [...selected].some(i => images[i].isIntruso);
+            window.Traccia?.tentativo('intruder', correct, `${selected.size} scelte${withIntruder ? ", con l'intrusa" : ''}`);
+        }
         if (!correct) tiError.style.display = 'block';
         else if (question) {
             if (!imagesFoundAt) imagesFoundAt = imageTries; // reopening after × doesn't count again
+            window.Traccia?.voce('final');
             openQuestion();
         }
         else callbacks.onWin('Hai selezionato correttamente tutte le strutture della stessa categoria!');

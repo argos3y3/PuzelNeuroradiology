@@ -12,6 +12,7 @@ function initPassaESpassa(container, phrases, callbacks) {
     // The keyboard has no accents: compare letters without them (E is accepted for È)
     const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
     const allInputEls = []; // flat, ordered list of every letter-box across all phrases
+    let itemCount = 0;      // statistics: blanks with letters to write are items "1".."N", as in the agent's API
 
     function focusNext(fromIdx) {
         for (let i = fromIdx + 1; i < allInputEls.length; i++) {
@@ -104,7 +105,7 @@ function initPassaESpassa(container, phrases, callbacks) {
                             focusNext(allInputEls.indexOf(box));
                         });
 
-                        box.addEventListener('focus', () => box.select());
+                        box.addEventListener('focus', () => { box.select(); window.Traccia?.voce(blank.id); });
 
                         parts.push({ type: 'input', el: box });
                         inputEls.push(box);
@@ -119,7 +120,7 @@ function initPassaESpassa(container, phrases, callbacks) {
                     }
                 });
 
-                const blank = { el: group, parts, inputEls };
+                const blank = { el: group, parts, inputEls, id: inputEls.length ? ++itemCount : null };
                 allBlanks.push(blank);
                 sentenceDiv.appendChild(group);
             } else {
@@ -143,11 +144,15 @@ function initPassaESpassa(container, phrases, callbacks) {
         cardsContainer.appendChild(card);
     });
 
+    window.Traccia?.voci(allBlanks.filter(b => b.id).map(b => b.id));
+
     // A word is checked as soon as all its letters are typed, like in the crossword:
     // right → green and locked; wrong → red, then emptied to try again.
-    function checkBlank({ el: group, parts, inputEls }) {
+    function checkBlank(blank) {
+        const { el: group, parts, inputEls } = blank;
         const typed = parts.map(p => p.type === 'input' ? p.el.value : p.char).join('');
         if (plain(typed) === plain(group.dataset.correct)) {
+            window.Traccia?.tentativo(blank.id, true, typed);
             group.classList.add('pps-correct');
             inputEls.forEach(i => { i.readOnly = true; });
             if (allBlanks.every(b => b.el.classList.contains('pps-correct'))) {
@@ -156,10 +161,12 @@ function initPassaESpassa(container, phrases, callbacks) {
             }
             focusNext(allInputEls.indexOf(inputEls[inputEls.length - 1]));
         } else {
-            blankWrong({ el: group, inputEls });
+            blankWrong(blank);
         }
     }
-    function blankWrong({ el: group, inputEls }) {
+    function blankWrong(blank) {
+        const { el: group, inputEls } = blank;
+        window.Traccia?.tentativo(blank.id, false, inputEls.map(i => i.value || '_').join(''));
         group.classList.add('pps-wrong');
         setTimeout(() => {
             group.classList.remove('pps-wrong');
