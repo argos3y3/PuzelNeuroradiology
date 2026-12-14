@@ -67,6 +67,28 @@
     ],
     "rewrites": [
       {
+        "source": "/api/v1/**",
+        "function": {
+          "functionId": "stand",
+          "region": "europe-west1"
+        }
+      },
+      {
+        "source": "/stand/api/**",
+        "function": {
+          "functionId": "stand",
+          "region": "europe-west1"
+        }
+      },
+      {
+        "source": "/stand.html",
+        "destination": "/pagine/stand.html"
+      },
+      {
+        "source": "/stand-gioco.html",
+        "destination": "/pagine/stand-gioco.html"
+      },
+      {
         "source": "/",
         "destination": "/pagine/index.html"
       },
@@ -123,5 +145,19 @@
         "destination": "/pagine/stats.html"
       }
     ]
-  }
+  },
+  "functions": [
+    {
+      "source": "script/agente/funzione_stand",
+      "codebase": "stand",
+      "runtime": "python312",
+      "ignore": [
+        "venv",
+        ".git",
+        "__pycache__",
+        "*.local",
+        "firebase-debug.log"
+      ]
+    }
+  ]
 }

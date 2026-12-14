@@ -318,9 +318,25 @@ function applyLobby(lobby) {
 }
 
 // ── Login ─────────────────────────────────────────────────────────────────
+// Account "stand" (stand dell'agente IA): la password la controlla la funzione dello stand sul
+// server, non questa pagina; se è giusta lascia un cookie e si passa alla pagina dello stand.
+function loginStand(pass) {
+    errorMsg.classList.remove('visible');
+    fetch('/stand/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ password: pass }), credentials: 'same-origin' })
+        .then(r => {
+            if (r.ok) { window.location.href = 'stand.html'; return; }
+            errorMsg.classList.add('visible');
+            passwordEl.value = '';
+            passwordEl.focus();
+        })
+        .catch(() => errorMsg.classList.add('visible'));
+}
+
 function doLogin() {
     const user = usernameEl.value.trim().toLowerCase();
     const pass = passwordEl.value;
+    if (user === 'stand') { loginStand(pass); return; }
     const record = USERS[user];
     if (!record || record.password !== pass) {
         errorMsg.classList.add('visible');

@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Anatomiadi — Stand agente IA</title>
+<style>
+  html, body { margin: 0; height: 100%; font-family: 'Poppins', 'Segoe UI', Roboto, sans-serif; background: #f3f4f6; color: #111827; }
+  #home { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; text-align: center; }
+  #home img { width: 220px; }
+  #home h1 { margin: 0; font-size: 30px; font-weight: 600; }
+  #btnPlay { font-size: 34px; font-weight: 700; letter-spacing: 2px; padding: 26px 90px; border: none; border-radius: 16px;
+             background: #7c3aed; color: #fff; cursor: pointer; box-shadow: 0 6px 0 #5b21b6; touch-action: manipulation; }
+  #btnPlay:active { transform: translateY(3px); box-shadow: 0 3px 0 #5b21b6; }
+  #btnPlay:disabled { background: #a78bfa; box-shadow: none; cursor: wait; }
+  #info { font-size: 15px; color: #6b7280; }
+  #err { color: #b91c1c; font-size: 18px; min-height: 24px; }
+  #game { display: none; height: 100%; flex-direction: column; }
+  #bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 14px; background: #1f2937; color: #e5e7eb; font-size: 14px; }
+  #bar button { font: inherit; border: none; border-radius: 8px; padding: 7px 16px; cursor: pointer; }
+  #btnStop { background: #4b5563; color: #fff; }
+  #btnNext { background: #7c3aed; color: #fff; font-weight: 700; display: none; }
+  #frame { flex: 1; border: 0; width: 100%; background: #fff; }
+  #login { display: none; flex-direction: column; align-items: center; gap: 12px; }
+  #login input { font-size: 20px; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 10px; width: 260px; text-align: center; }
+  #login button { font-size: 18px; font-weight: 600; padding: 10px 30px; border: none; border-radius: 10px; background: #7c3aed; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="home">
+  <img src="/pagine/img/logo-anatomiadi.png" alt="Anatomiadi">
+  <h1>Stand agente IA</h1>
+  <button id="btnPlay" type="button">GIOCA</button>
+  <div id="login">
+    <div>Accesso dello stand: password dell'account <b>stand</b></div>
+    <input type="password" id="pw" autocomplete="current-password" placeholder="Password">
+    <button id="btnLogin" type="button">Entra</button>
+  </div>
+  <div id="err"></div>
+  <div id="info"></div>
+</div>
+<div id="game">
+  <div id="bar">
+    <span id="title"></span>
+    <span>
+      <button id="btnNext" type="button">Nuova partita</button>
+      <button id="btnStop" type="button">Interrompi</button>
+    </span>
+  </div>
+  <iframe id="frame" title="Gioco"></iframe>
+</div>
+<script>
+// Pagina dello stand dell'agente IA su anatomiadi.eu (account "stand"). I giochi e il "Gioca" li
+// dà la funzione dello stand (/stand/api/), che crea anche la partita che il programma di GPI legge
+// dall'API (/api/v1/stands/1/game). La password la controlla la funzione; questa pagina tiene solo
+// il cookie di accesso. Codice ES2019 senza moduli: deve girare anche sui browser degli schermi
+// Samsung (Chromium 85).
+(function () {
+  var current = null;   // gioco in corso: {id, nome, tipo, ...}
+  var ended = false;
+  var AUTO_HOME_MS = 2 * 60 * 1000;   // a fine partita, ritorno da solo all'attesa dopo 2 minuti
+  var autoHome = null;
+  var $ = function (id) { return document.getElementById(id); };
+  var TYPES = {
+    'crossword': 'Crucitomo', 'se-conosci-riconosci': 'Filippino', 'hangman': 'Il tempo è tiranno',
+    'trova-intruso': "Trova l'Intruso", 'radiazione-a-catena': 'Radiazione a Catena',
+    'guess-what': 'Guess What', 'passa-e-spassa': 'Passa e Spassa'
+  };
+
+  var BASE = '/stand/api/';
+  function post(path, body) {
+    return fetch(BASE + path, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                         body: JSON.stringify(body || {}), credentials: 'same-origin' })
+      .then(function (r) {
+        return r.json().catch(function () { return { errore: 'Errore del sito (' + r.status + '): riprovare.' }; })
+          .then(function (j) { j._status = r.status; return j; });
+      });
+  }
+  function showInfo(s) {
+    $('info').textContent = 'Giochi ancora da giocare: ' + s.rimasti + ' su ' + s.totale + (s.giro > 1 ? ' (giro ' + s.giro + ')' : '');
+  }
+  function showLogin(msg) {
+    $('btnPlay').style.display = 'none';
+    $('info').textContent = '';
+    $('err').textContent = msg || '';
+    $('login').style.display = 'flex';
+    $('pw').value = '';
+    $('pw').focus();
+  }
+  function showHome() {
+    clearTimeout(autoHome); autoHome = null;
+    current = null; ended = false;
+    $('frame').src = 'about:blank';
+    $('game').style.display = 'none';
+    $('home').style.display = 'flex';
+    $('btnPlay').disabled = false;
+    fetch(BASE + 'stato', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (r.status === 403) { showLogin(); return null; }
+      return r.json();
+    }).then(function (s) {
+      if (!s) return;
+      $('login').style.display = 'none';
+      $('btnPlay').style.display = '';
+      showInfo(s);
+      // Partita rimasta aperta (es. pagina ricaricata): la si chiude
+      if (s.corrente) post('fine', { id: s.corrente.id, risultato: 'interrotta', messaggio: 'pagina ricaricata' });
+    }).catch(function () { $('err').textContent = 'Il sito non risponde: controllare la connessione a internet.'; });
+  }
+  function login() {
+    $('btnLogin').disabled = true;
+    post('login', { password: $('pw').value }).then(function (r) {
+      $('btnLogin').disabled = false;
+      if (r._status !== 200) { showLogin(r._status === 429 ? 'Troppi tentativi: riprovare tra un\'ora.' : 'Password errata.'); return; }
+      $('err').textContent = '';
+      showHome();
+    }).catch(function () { $('btnLogin').disabled = false; showLogin('Il sito non risponde: controllare la connessione a internet.'); });
+  }
+  $('btnLogin').addEventListener('click', login);
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  function finish(result, message) {
+    if (!current || ended) return;
+    ended = true;
+    post('fine', { id: current.id, risultato: result, messaggio: message || '' });
+    $('btnStop').style.display = 'none';
+    $('btnNext').style.display = 'inline-block';
+    clearTimeout(autoHome);
+    autoHome = setTimeout(showHome, AUTO_HOME_MS);
+  }
+
+  $('btnPlay').addEventListener('click', function () {
+    $('btnPlay').disabled = true;
+    $('err').textContent = '';
+    post('gioca').then(function (r) {
+      if (r._status === 403) { showLogin('Accesso scaduto: inserire di nuovo la password.'); return; }
+      if (r._status !== 200) throw new Error(r.errore || 'errore');
+      current = r; ended = false;
+      $('title').textContent = TYPES[r.tipo] || r.tipo;
+      $('btnStop').style.display = '';
+      $('btnNext').style.display = 'none';
+      $('home').style.display = 'none';
+      $('game').style.display = 'flex';
+      $('frame').src = r.url;
+    }).catch(function (e) {
+      $('err').textContent = e.message === 'Failed to fetch' ? 'Il sito non risponde: controllare la connessione a internet.' : e.message;
+      $('btnPlay').disabled = false;
+    });
+  });
+  $('btnStop').addEventListener('click', function () {
+    if (!confirm('Interrompere la partita?')) return;
+    finish('interrotta', 'interrotta dal tavolo');
+    showHome();
+  });
+  $('btnNext').addEventListener('click', showHome);
+
+  // Messaggi della pagina di gioco (gli stessi che usa la piattaforma della challenge)
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin) return;
+    var m = ev.data;
+    if (!m || m.source !== 'anatomiadi' || !current) return;
+    if (m.type === 'end') finish(m.result, m.message);
+    if (m.type === 'error') finish('errore', m.reason || '');
+  });
+
+  showHome();
+})();
+</script>
+</body>
+</html>
